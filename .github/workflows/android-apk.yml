@@ -1,0 +1,85 @@
+name: APK
+on: workflow_dispatch
+permissions:
+  contents: write
+concurrency:
+  group: apk
+  cancel-in-progress: true
+jobs:
+  apk:
+    name: Сборка MagicBattle.apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - name: Android SDK 34
+        run: |
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Игра в assets
+        run: |
+          mkdir -p android/app/src/main/assets
+          cp www/index.html android/app/src/main/assets/index.html
+      - name: Шрифты офлайн
+        continue-on-error: true
+        run: |
+          python3 - <<'PY'
+          import urllib.request, pathlib, re
+          A = pathlib.Path("android/app/src/main/assets"); F = A/"fonts"; F.mkdir(parents=True, exist_ok=True)
+          specs=[("Russo One","russo-one",400),("Nunito","nunito",400),("Nunito","nunito",700),
+                 ("Nunito","nunito",900),("JetBrains Mono","jetbrains-mono",400),("JetBrains Mono","jetbrains-mono",700)]
+          css=[]
+          for fam,slug,w in specs:
+              for sub in ("latin","cyrillic"):
+                  n=f"{slug}-{sub}-{w}-normal.woff2"
+                  u=f"https://cdn.jsdelivr.net/npm/@fontsource/{slug}/files/{n}"
+                  urllib.request.urlretrieve(u, F/n)
+                  r=" unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;" if sub=="cyrillic" else ""
+                  css.append(f"@font-face{{font-family:'{fam}';font-style:normal;font-weight:{w};font-display:swap;src:url(fonts/{n}) format('woff2');{r}}}")
+          (A/"fonts.css").write_text("\n".join(css), encoding="utf-8")
+          p=A/"index.html"; h=p.read_text(encoding="utf-8")
+          h=re.sub(r'<link rel="stylesheet" href="https://cdn\.jsdelivr\.net/npm/@fontsource/[^"]*">\s*','',h)
+          h=h.replace("</head>",'<link rel="stylesheet" href="fonts.css"></head>')
+          p.write_text(h, encoding="utf-8")
+          print("fonts embedded")
+          PY
+      - name: Ключ подписи
+        run: |
+          keytool -genkeypair -v -keystore android/app/release.keystore \
+            -storepass magicbattle -keypass magicbattle -alias magicbattle \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Magic Battle, OU=Game, O=Artemiy, L=Moscow, C=RU"
+      - name: Gradle assembleRelease
+        working-directory: android
+        env:
+          MB_KEYSTORE: release.keystore
+          MB_KEYSTORE_PASS: magicbattle
+          MB_KEY_ALIAS: magicbattle
+          MB_KEY_PASS: magicbattle
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Файл APK
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/release/app-release.apk dist/MagicBattle.apk
+          ls -lh dist/MagicBattle.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MagicBattle-APK
+          path: dist/MagicBattle.apk
+          if-no-files-found: error
+          retention-days: 60
+      - name: Релиз со ссылкой на APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="apk-${{ github.run_number }}"
+          gh release create "$TAG" dist/MagicBattle.apk --title "Магическая битва — APK" --notes "Скачайте MagicBattle.apk на телефон и откройте файл. Android 7.0+, работает офлайн." \
+          || gh release upload "$TAG" dist/MagicBattle.apk --clobber

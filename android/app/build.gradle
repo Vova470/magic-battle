@@ -1,0 +1,44 @@
+plugins { id 'com.android.application' }
+
+def ksFile = file(System.getenv('MB_KEYSTORE') ?: 'release.keystore')
+def ksOk = ksFile.exists()
+
+android {
+    namespace 'ru.artemiy.magicbattle'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'ru.artemiy.magicbattle'
+        minSdk 24
+        targetSdk 34
+        versionCode 4
+        versionName '1.3'
+        resourceConfigurations += ['ru', 'en']
+    }
+    signingConfigs {
+        release {
+            if (ksOk) {
+                storeFile ksFile
+                storePassword System.getenv('MB_KEYSTORE_PASS') ?: 'magicbattle'
+                keyAlias System.getenv('MB_KEY_ALIAS') ?: 'magicbattle'
+                keyPassword System.getenv('MB_KEY_PASS') ?: 'magicbattle'
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig ksOk ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+    applicationVariants.configureEach { v ->
+        v.outputs.configureEach { o -> o.outputFileName = "app-${v.buildType.name}.apk" }
+    }
+}
+
+dependencies { implementation 'androidx.webkit:webkit:1.11.0' }
