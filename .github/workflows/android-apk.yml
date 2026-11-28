@@ -18,18 +18,19 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Android SDK 34 (без сторонних экшенов)
+      - name: Android SDK 34
         run: |
           set -e
-          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDK="$ANDROID_HOME"
+          [ -n "$SDK" ] || SDK="$ANDROID_SDK_ROOT"
+          [ -n "$SDK" ] || SDK="/usr/local/lib/android/sdk"
           [ -d "$SDK" ] || SDK="$HOME/android-sdk"
-          mkdir -p "$SDK"
+          mkdir -p "$SDK/cmdline-tools"
           echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
           if ! command -v sdkmanager >/dev/null 2>&1; then
-            mkdir -p "$SDK/cmdline-tools"
             curl -fsSL -o /tmp/ct.zip https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip
-            unzip -q /tmp/ct.zip -d "$SDK/cmdline-tools"
+            unzip -q -o /tmp/ct.zip -d "$SDK/cmdline-tools"
             rm -rf "$SDK/cmdline-tools/latest"
             mv "$SDK/cmdline-tools/cmdline-tools" "$SDK/cmdline-tools/latest"
             echo "$SDK/cmdline-tools/latest/bin" >> "$GITHUB_PATH"

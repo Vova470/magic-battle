@@ -3,9 +3,9 @@
 Игра по математике, 5 класс (Виленкин, Жохов, Чесноков): 16 раундов, 16 свойств действий,
 боссы на 5/10/15 и супер-босс на 16 раунде. Артемий забрасывает мяч в магическое кольцо, решая примеры.
 
-APK собирается в GitHub Actions: **Actions → APK → Run workflow**.
-Готовый файл — в **Releases** (`MagicBattle.apk`) и в **Artifacts** запуска.
+Сборка: **Actions → APK → Run workflow**. Готовый файл — в **Releases** (`MagicBattle.apk`) и в **Artifacts**.
 
 - `www/index.html` — вся игра одним файлом (офлайн).
 - `android/` — нативная оболочка WebView + Gradle.
 - Android 7.0+ (API 24), размер ≈ 3–5 МБ.
+- Экшены: checkout@v5, setup-java@v5 (Node.js 24).
